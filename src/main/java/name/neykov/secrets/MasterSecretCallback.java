@@ -20,17 +20,19 @@ import java.util.Base64;
 import java.util.Date;
 import java.text.SimpleDateFormat;
 
+import static co.elastic.apm.agent.ExtractTlsSecretsShim.write;
+import static co.elastic.apm.agent.ExtractTlsSecretsShim.writePrivateKey;
+import static co.elastic.apm.agent.ExtractTlsSecretsShim.writeCert;
+
 //Secrets file format:
 //https://github.com/boundary/wireshark/blob/d029f48e4fd74b09848fc309630e5dfdc5d602f2/epan/dissectors/packet-ssl-utils.c#L4164-L4182
 public class MasterSecretCallback {
     private static final Logger log = Logger.getLogger(MasterSecretCallback.class.getName());
-    private static final String NL = System.getProperty("line.separator");
     private static final String LINE_SEPARATOR = System.getProperty("line.separator");
     private static final Base64.Encoder b64Encoder = Base64.getMimeEncoder(64, LINE_SEPARATOR.getBytes());
     private static SimpleDateFormat DATE_FMT = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSSXXX");
-    private static String secretsFileName;
     public static void setSecretsFileName(String secretsFileName) {
-        MasterSecretCallback.secretsFileName = secretsFileName;
+        co.elastic.apm.agent.ExtractTlsSecretsShim.secretsFileName = secretsFileName;
     }
 
     private static String getConnectionDetails(SSLSession sslSession) {
@@ -136,32 +138,6 @@ public class MasterSecretCallback {
         } catch (Exception e) {
             log.log(Level.WARNING, "Error retrieving client random secret from " + context, e);
         }
-    }
-
-    private static synchronized void write(String... secrets) throws IOException {
-        Writer out = new FileWriter(secretsFileName, true);
-        for (String secret : secrets) {
-            out.write(secret);
-            out.write(NL);
-        }
-        out.close();
-    }
-    private static synchronized void writePrivateKey(String privateKey) throws IOException {
-        Writer out = new FileWriter(secretsFileName+".key", true);
-        out.write("-----BEGIN PRIVATE KEY-----\n");
-        out.write(privateKey);
-        out.write(NL);
-        out.write("-----END PRIVATE KEY-----");
-        out.write(NL);
-        out.close();
-    }
-    private static synchronized void writeCert(String cert) throws IOException {
-        Writer out = new FileWriter(secretsFileName+".crt", true);
-        out.write("-----BEGIN CERTIFICATE-----\n");
-        out.write(cert);
-        out.write(NL);
-        out.write("-----END CERTIFICATE-----\n");
-        out.close();
     }
 
     private final static char[] hexArray = "0123456789ABCDEF".toCharArray();
